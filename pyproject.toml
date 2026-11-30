@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "depthwarp"
+version = "0.1.0"
+description = "Depth-dependent registration of thick samples from fiducial bead stacks, with polynomial or penalised-spline depth curves"
+readme = "README.md"
+requires-python = ">=3.9,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Image Processing",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python",
+  "scikit-image",
+  "scipy>=1.8",
+]
+
+[tool.setuptools]
+packages = ["depthwarp"]
