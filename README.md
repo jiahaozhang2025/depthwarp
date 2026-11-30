@@ -12,7 +12,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/depthwarp-schematic-dark.png">
-    <img src="docs/depthwarp-schematic.png" width="88%" alt="Two rounds of a bead stack, the second drifting more with depth; the shift measured at each plane with a smooth curve fitted through it in depth, one outlier left out; the two rounds registered.">
+    <img src="docs/depthwarp-schematic.png" width="88%" alt="Two rounds of a bead stack seen from the side, the second drifting more with depth, and one plane seen from above, where the second round is shifted, stretched and bent; shift, stretch and bend each measured plane by plane and fitted as a curve in depth, one sample trimmed and one curve held constant where the beads give out; the two rounds registered.">
   </picture>
 </p>
 
