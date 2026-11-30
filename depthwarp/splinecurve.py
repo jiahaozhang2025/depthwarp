@@ -19,7 +19,7 @@ class SplineCurve:
 
     """Depth curves that are penalized cubic splines."""
 
-    # the value of MERlin's depth_fit option that picks it
+    # the curve type's name ('p' for penalized)
     name = 'pspline'
     held = False
     # the penalty's null space is a straight line: two points fix it, and

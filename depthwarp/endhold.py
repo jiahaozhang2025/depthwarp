@@ -76,8 +76,8 @@ class _Held:
 class ClampEndHold(_Held):
 
     """Constant beyond the range: the curve evaluated at the depth clipped
-    into (lo, hi). For a frame field (MERlin's bspline_end_hold), whose
-    depth curves would otherwise run on across planes no sample saw."""
+    into (lo, hi). For a frame field, whose depth curves would otherwise
+    run on across planes no sample saw."""
 
     def evaluate(self, coefficients, z):
         """The held curve at depth(s) z (a float for a scalar z)."""
@@ -91,8 +91,8 @@ class ClampEndHold(_Held):
 class StraightEndHold(_Held):
 
     """A straight line beyond the range, with the polynomial's value and
-    slope at the range's end (MERlin's xy_end_hold). Polynomials only: a
-    penalized spline already continues straight."""
+    slope at the range's end. Polynomials only: a penalized spline already
+    continues straight."""
 
     def __init__(self, curve):
         """

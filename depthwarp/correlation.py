@@ -124,8 +124,8 @@ def bounded_correlation_peak(fixedImage: np.ndarray,
     # Without fixedFft its transform is a temporary of the product, which
     # numpy multiplies into in place (temporary elision); that rounds
     # differently from the product into a new array that a fixedFft held by
-    # the caller gives. Both are kept as they were in MERlin's
-    # FiducialPolynomialWarp3D, so its results are reproduced bit for bit.
+    # the caller gives. Both are kept as in the original implementation, so
+    # its results are reproduced bit for bit.
     if fixedFft is None:
         correlation = np.fft.irfft2(
             np.fft.rfft2(fixedImage) * np.conj(np.fft.rfft2(movingImage)),

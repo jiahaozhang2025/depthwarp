@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "depthwarp"
 version = "0.1.0"
-description = "Depth-dependent registration of thick samples from fiducial bead stacks, with polynomial or penalised-spline depth curves"
+description = "Registration of thick samples whose drift between imaging rounds changes with depth"
 readme = "README.md"
 requires-python = ">=3.9,<3.13"
 license = "MIT"
