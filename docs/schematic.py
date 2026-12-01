@@ -56,11 +56,11 @@ def spaced(rng, n, w, h, minDist, margin=(0.12, 0.07)):
 
 
 def draw(c, path):
-    fig = plt.figure(figsize=(13.2, 6.0), dpi=100)
+    fig = plt.figure(figsize=(13.2, 5.0), dpi=100)
     fig.patch.set_facecolor(c['paper'])
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, 13.2)
-    ax.set_ylim(0, 6.0)
+    ax.set_ylim(0.85, 5.85)
     ax.set_aspect('equal')
     ax.axis('off')
     rng = np.random.default_rng(11)
@@ -209,11 +209,6 @@ def draw(c, path):
     arrow(cols[-1] + colW + 0.18, x4 - 0.2, yc)
     side(x4, registered=True)
 
-    for x, label in (((x1 + x2 + s2) / 2, 'measure per plane'),
-                     ((xa + cols[-1] + colW) / 2, 'fit in depth'),
-                     (x4 + w1 / 2, 'register')):
-        ax.text(x, 0.25, label, ha='center', va='bottom', fontsize=20,
-                color=c['ink'])
     fig.savefig(path, facecolor=c['paper'])
     plt.close(fig)
 
