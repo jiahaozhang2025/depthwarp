@@ -13,12 +13,16 @@ class FieldTransform:
     """The output->input map of a transformation-table row with a frame
     field:
 
-        input = p + g(p) + t
+        input = c + R(theta) (p - c + g(p)) + t
 
     t = (xshift, yshift), the table's translation, and g a smooth field over
     the frame, a uniform cubic tensor B-spline with intervals intervals per
     side on [0, width - 1] x [0, height - 1]; coefficient k of each component
-    belongs to basis function (iy, ix) = divmod(k, intervals + 3).
+    belongs to basis function (iy, ix) = divmod(k, intervals + 3). theta is a
+    round angle about c (default 0, c the frame centre): g is measured on
+    planes turned back by theta, so it acts in that frame and the angle comes
+    after it, as row_transform composes a linear part. With theta 0 this is
+    exactly input = p + g(p) + t.
 
     Callable like a skimage transform (coords (n, 2) as (x, y) in, input
     coordinates out), so transform.warp() and point mapping work. There is no
@@ -27,8 +31,13 @@ class FieldTransform:
     to cover the field reads border_displacement().
     """
 
+    # A frame field can carry a round angle (theta); a caller combining the
+    # two can check for this instead of a version number.
+    supports_rotation = True
+
     def __init__(self, xshift: float, yshift: float, coefficientsX,
-                 coefficientsY, intervals: int, width: int, height: int):
+                 coefficientsY, intervals: int, width: int, height: int,
+                 theta: float = 0.0, center=None):
         """
         Args:
             xshift, yshift: the translation t.
@@ -36,6 +45,9 @@ class FieldTransform:
                 coefficients of each component of g.
             intervals: B-spline intervals per side.
             width, height: the frame's size.
+            theta: the round angle, in radians (0: none).
+            center: (cx, cy), the point theta turns about; default the frame
+                centre ((width - 1) / 2, (height - 1) / 2).
         """
         self.translation = np.array([float(xshift), float(yshift)])
         self.intervals = int(intervals)
@@ -50,6 +62,22 @@ class FieldTransform:
                 and np.all(np.isfinite(self.translation))):
             raise ValueError('transformation row with a non-finite frame '
                              'B-spline or translation')
+        self.theta = float(theta)
+        if not np.isfinite(self.theta):
+            raise ValueError('transformation row with a non-finite angle')
+        self.center = np.array(
+            [(self.width - 1) / 2.0, (self.height - 1) / 2.0]
+            if center is None else [float(center[0]), float(center[1])])
+        if not np.all(np.isfinite(self.center)):
+            raise ValueError('transformation row with a non-finite rotation '
+                             'center')
+
+    def _turn(self, ux, uy):
+        """c + R(theta) (ux, uy): from frame-centred measurement-frame
+        coordinates to the moving frame (no translation)."""
+        c, s = np.cos(self.theta), np.sin(self.theta)
+        return (self.center[0] + c * ux - s * uy,
+                self.center[1] + s * ux + c * uy)
 
     def _basis_x(self, x):
         return bspline_basis(x, 0.0, self.width - 1.0, self.intervals)
@@ -72,7 +100,11 @@ class FieldTransform:
     def __call__(self, coords):
         coords = np.atleast_2d(np.asarray(coords, dtype=float))
         gx, gy = self.field(coords[:, 0], coords[:, 1])
-        return coords + np.column_stack([gx, gy]) + self.translation
+        if self.theta == 0.0:
+            return coords + np.column_stack([gx, gy]) + self.translation
+        x, y = self._turn(coords[:, 0] - self.center[0] + gx,
+                          coords[:, 1] - self.center[1] + gy)
+        return np.column_stack([x, y]) + self.translation
 
     def inverse(self, coords):
         raise NotImplementedError('FieldTransform has no closed-form inverse')
@@ -92,8 +124,12 @@ class FieldTransform:
         gx = by @ self.coefficientsX @ bx.T
         gy = by @ self.coefficientsY @ bx.T
         rowGrid, colGrid = np.mgrid[0:rows, 0:cols].astype(np.float64)
-        return np.stack([rowGrid + gy + self.translation[1],
-                         colGrid + gx + self.translation[0]])
+        if self.theta == 0.0:
+            return np.stack([rowGrid + gy + self.translation[1],
+                             colGrid + gx + self.translation[0]])
+        x, y = self._turn(colGrid - self.center[0] + gx,
+                          rowGrid - self.center[1] + gy)
+        return np.stack([y + self.translation[1], x + self.translation[0]])
 
     def border_displacement(self, step: int = 8):
         """input - output along the frame border: what a crop of the
@@ -111,7 +147,11 @@ class FieldTransform:
         x = np.r_[xs, xs, np.zeros(len(ys)), np.full(len(ys), self.width - 1)]
         y = np.r_[np.zeros(len(xs)), np.full(len(xs), self.height - 1), ys, ys]
         gx, gy = self.field(x, y)
-        return gx + self.translation[0], gy + self.translation[1]
+        if self.theta == 0.0:
+            return gx + self.translation[0], gy + self.translation[1]
+        inX, inY = self._turn(x - self.center[0] + gx, y - self.center[1] + gy)
+        return (inX + self.translation[0] - x,
+                inY + self.translation[1] - y)
 
 
 def row_transform(row):
@@ -124,7 +164,10 @@ def row_transform(row):
     center, and input = c + R(theta) L (p - c) + t: L is applied in the
     measurement frame (planes turned back by theta), then the round angle,
     as the measurement composed them. A row whose L is exactly the identity
-    gives exactly the transform of a row without it.
+    gives exactly the transform of a row without it. With a frame field g
+    (bspline_*) the row's angle composes the same way,
+    input = c + R(theta) (p - c + g(p)) + t (FieldTransform); a field row
+    without an angle, or with theta 0, gives exactly p + g(p) + t.
 
     Args:
         row: a transformation-table row (a dict or a pandas row).
@@ -137,12 +180,18 @@ def row_transform(row):
     if 'bspline_intervals' in row:
         intervals = int(row['bspline_intervals'])
         count = (intervals + 3) ** 2
+        width, height = int(row['bspline_width']), int(row['bspline_height'])
+        if not np.isfinite(theta):
+            theta = 0.0
+        center = None
+        if theta != 0.0 and 'rotation_center_x' in row:
+            center = (float(row['rotation_center_x']),
+                      float(row['rotation_center_y']))
         return FieldTransform(
             float(row['xshift']), float(row['yshift']),
             [float(row['bspline_x_%d' % k]) for k in range(count)],
             [float(row['bspline_y_%d' % k]) for k in range(count)],
-            intervals, int(row['bspline_width']),
-            int(row['bspline_height']))
+            intervals, width, height, theta=theta, center=center)
     if 'affine_xx' in row:
         linear = np.array([
             [float(row['affine_xx']), float(row['affine_xy'])],

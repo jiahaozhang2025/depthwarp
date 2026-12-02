@@ -249,6 +249,111 @@ class Transforms(unittest.TestCase):
         self.assertEqual(rows[0, 0], 2.0)
         self.assertEqual(cols[0, 0], 1.0)
 
+    # a frame field with a round angle: input = c + R (p - c + g(p)) + t
+    FIELD_SIZE = (48, 64)  # (rows, cols)
+
+    def _field(self, theta, center=None):
+        count = bspline.coefficient_count(2)
+        rng = np.random.default_rng(7)
+        return FieldTransform(1.5, -2.0, rng.normal(0, 1.0, count),
+                              rng.normal(0, 1.0, count), 2,
+                              self.FIELD_SIZE[1], self.FIELD_SIZE[0],
+                              theta=theta, center=center)
+
+    def test_field_with_angle_maps_points(self):
+        theta = np.radians(0.7)
+        field = self._field(theta)
+        plain = self._field(0.0)
+        points = np.array([[0.0, 0.0], [63.0, 47.0], [10.0, 30.0],
+                           [40.5, 3.25]])
+        c = np.array([31.5, 23.5])
+        rotation = np.array([[np.cos(theta), -np.sin(theta)],
+                             [np.sin(theta), np.cos(theta)]])
+        g = plain(points) - points - plain.translation
+        expected = c + (points - c + g) @ rotation.T + field.translation
+        np.testing.assert_allclose(field(points), expected, atol=1e-12)
+
+    def test_field_with_angle_map_and_border_agree_with_points(self):
+        field = self._field(np.radians(-0.5), center=(20.0, 30.0))
+        rows, cols = field.coordinate_map(self.FIELD_SIZE)
+        yy, xx = np.mgrid[0:self.FIELD_SIZE[0], 0:self.FIELD_SIZE[1]]
+        mapped = field(np.column_stack([xx.ravel(), yy.ravel()]))
+        np.testing.assert_allclose(cols.ravel(), mapped[:, 0], atol=1e-9)
+        np.testing.assert_allclose(rows.ravel(), mapped[:, 1], atol=1e-9)
+        # border_displacement = input - output at its border points (step 5,
+        # corners included), the same points it samples
+        dx, dy = field.border_displacement(step=5)
+        height, width = self.FIELD_SIZE
+        xs = np.unique(np.r_[np.arange(0, width, 5), width - 1])
+        ys = np.unique(np.r_[np.arange(0, height, 5), height - 1])
+        x = np.r_[xs, xs, np.zeros(len(ys)), np.full(len(ys), width - 1)]
+        y = np.r_[np.zeros(len(xs)), np.full(len(xs), height - 1), ys, ys]
+        mapped = field(np.column_stack([x, y]))
+        np.testing.assert_allclose(dx, mapped[:, 0] - x, atol=1e-9)
+        np.testing.assert_allclose(dy, mapped[:, 1] - y, atol=1e-9)
+
+    def test_field_angle_zero_is_unchanged(self):
+        with_zero = self._field(0.0, center=(5.0, 5.0))
+        count = bspline.coefficient_count(2)
+        old = FieldTransform(1.5, -2.0, with_zero.coefficientsX.ravel(),
+                             with_zero.coefficientsY.ravel(), 2,
+                             self.FIELD_SIZE[1], self.FIELD_SIZE[0])
+        self.assertEqual(count, with_zero.coefficientsX.size)
+        np.testing.assert_array_equal(with_zero.coordinate_map(
+            self.FIELD_SIZE), old.coordinate_map(self.FIELD_SIZE))
+        np.testing.assert_array_equal(with_zero.border_displacement(),
+                                      old.border_displacement())
+        with self.assertRaises(ValueError):
+            self._field(np.nan)
+
+    def _row(self, field, theta=None):
+        row = {'xshift': field.translation[0], 'yshift': field.translation[1],
+               'bspline_intervals': 2, 'bspline_width': self.FIELD_SIZE[1],
+               'bspline_height': self.FIELD_SIZE[0]}
+        for k, (vx, vy) in enumerate(zip(field.coefficientsX.ravel(),
+                                         field.coefficientsY.ravel())):
+            row['bspline_x_%d' % k] = vx
+            row['bspline_y_%d' % k] = vy
+        if theta is not None:
+            row.update(rotation_radians=theta, rotation_center_x=31.5,
+                       rotation_center_y=23.5)
+        return row
+
+    def test_row_transform_gives_the_field_its_angle(self):
+        theta = np.radians(0.3)
+        field = self._field(theta)
+        points = np.array([[0.0, 0.0], [63.0, 47.0], [12.0, 40.0]])
+        np.testing.assert_allclose(row_transform(self._row(field, theta))(
+            points), field(points), atol=1e-12)
+        # no angle, angle 0 and a non-finite angle: exactly the plain field
+        plain = row_transform(self._row(field))
+        for theta in (0.0, np.nan):
+            np.testing.assert_array_equal(
+                row_transform(self._row(field, theta))(points), plain(points))
+
+    def test_linear_field_with_angle_is_the_affine_row(self):
+        # cubic B-splines hold a linear map exactly (coefficients at the
+        # Greville abscissae); with the same angle the field row and the
+        # linear-part row are the same map, c + R L (p - c) + t
+        from depthwarp.splines import uniform_knots
+        rows, cols = self.FIELD_SIZE
+        c = np.array([(cols - 1) / 2.0, (rows - 1) / 2.0])
+        greville = [np.array([uniform_knots(0.0, n - 1.0, 2)[k + 1:k + 4]
+                              .mean() for k in range(5)]) for n in (cols, rows)]
+        gy, gx = np.meshgrid(greville[1], greville[0], indexing='ij')
+        D = np.array([[2e-3, -1e-3], [1.5e-3, 3e-3]])
+        theta = np.radians(0.4)
+        field = FieldTransform(
+            2.5, -1.25, (D[0, 0] * (gx - c[0]) + D[0, 1] * (gy - c[1])).ravel(),
+            (D[1, 0] * (gx - c[0]) + D[1, 1] * (gy - c[1])).ravel(), 2, cols,
+            rows, theta=theta)
+        affine = row_transform(dict(
+            xshift=2.5, yshift=-1.25, rotation_radians=theta,
+            affine_xx=1 + D[0, 0], affine_xy=D[0, 1], affine_yx=D[1, 0],
+            affine_yy=1 + D[1, 1], affine_center_x=c[0], affine_center_y=c[1]))
+        points = np.array([[0.0, 0.0], [cols - 1.0, rows - 1.0], [7.0, 33.0]])
+        np.testing.assert_allclose(field(points), affine(points), atol=1e-9)
+
     def test_shift_image_moves_content(self):
         image = np.zeros((32, 32), np.float32)
         image[10, 12] = 1.0

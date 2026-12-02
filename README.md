@@ -42,7 +42,8 @@ registration through planes where the beads give out.
 
 Beyond a shift, the same measure-then-fit scheme handles one angle per round,
 a linear part (stretch and shear) and a smooth field across the frame for a
-gel that bends, each changing with depth.
+gel that bends, each changing with depth. The round angle combines with
+either the linear part or the field.
 
 ## Modules
 
