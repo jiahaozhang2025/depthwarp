@@ -1,4 +1,4 @@
-<h1 align="center">depthwarp</h1>
+<h1 align="center">depth-warp</h1>
 
 <p align="center">
   Registration of thick samples whose drift between imaging rounds changes with depth.
@@ -11,8 +11,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/depthwarp-schematic-dark.png">
-    <img src="docs/depthwarp-schematic.png" width="88%" alt="Two rounds of a bead stack seen from the side, the second drifting more with depth, and one plane seen from above, where the second round is shifted, stretched and bent; shift, stretch and bend each measured plane by plane and fitted as a curve in depth, one sample trimmed and one curve held constant where the beads give out; the two rounds registered.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/depth-warp-schematic-dark.png">
+    <img src="docs/depth-warp-schematic.png" width="88%" alt="Two rounds of a bead stack seen from the side, the second drifting more with depth, and one plane seen from above, where the second round is shifted, stretched and bent; shift, stretch and bend each measured plane by plane and fitted as a curve in depth, one sample trimmed and one curve held constant where the beads give out; the two rounds registered.">
   </picture>
 </p>
 
@@ -23,7 +23,7 @@ sample can turn, stretch or bend across the field of view. One rigid offset
 per round leaves errors that grow with depth. Registering every plane on its
 own is noisy, and fails outright on planes with little signal.
 
-depthwarp measures the shift plane by plane from fiducial beads imaged in
+depth-warp measures the shift plane by plane from fiducial beads imaged in
 every round, then fits each quantity as a smooth curve in depth. The curve
 averages out per-plane noise, trims failed planes, and carries the
 registration through planes where the beads give out.
@@ -67,8 +67,10 @@ same methods, so each step can use either.
 Python 3.9 to 3.12.
 
 ```bash
-pip install git+https://github.com/jiahaozhang2025/depthwarp.git
+pip install git+https://github.com/jiahaozhang2025/depth-warp.git
 ```
+
+The package is imported as `depthwarp`.
 
 ## Example
 

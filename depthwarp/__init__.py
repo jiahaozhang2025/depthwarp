@@ -22,4 +22,4 @@ step and calls them:
     roundangle       one in-plane angle per round
 """
 
-__version__ = '0.1.0'
+__version__ = '0.2.0'

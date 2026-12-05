@@ -1,4 +1,4 @@
-"""Draws docs/depthwarp-schematic.png (and -dark.png).
+"""Draws docs/depth-warp-schematic.png (and -dark.png).
 
 Two rounds of a bead stack seen from the side, drifting more with depth; one
 plane seen from above, where round 2 is shifted, stretched and bent (a
@@ -216,5 +216,5 @@ def draw(c, path):
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(
         os.path.abspath(__file__))
-    draw(LIGHT, os.path.join(out, 'depthwarp-schematic.png'))
-    draw(DARK, os.path.join(out, 'depthwarp-schematic-dark.png'))
+    draw(LIGHT, os.path.join(out, 'depth-warp-schematic.png'))
+    draw(DARK, os.path.join(out, 'depth-warp-schematic-dark.png'))
